@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 GITHUB_APP_ID = config("GITHUB_APP_ID", default="")
 GITHUB_PRIVATE_KEY_PATH = config("GITHUB_PRIVATE_KEY_PATH", default="")
+GITHUB_PRIVATE_KEY = config("GITHUB_PRIVATE_KEY", default="")
 PER_PAGE = 100  # GitHub's maximum, so listing PRs needs the fewest requests
 
 
@@ -46,15 +47,20 @@ def _github_message(exc: GithubException) -> str:
 
 
 def _app_auth() -> Auth.AppAuth:
-    if not (GITHUB_APP_ID and GITHUB_PRIVATE_KEY_PATH):
-        raise GitHubAccessError("GITHUB_APP_ID or GITHUB_PRIVATE_KEY_PATH is not set in .env.")
-    try:
-        private_key = Path(GITHUB_PRIVATE_KEY_PATH).read_text()
-    except OSError as exc:
+    if not (GITHUB_APP_ID and (GITHUB_PRIVATE_KEY or GITHUB_PRIVATE_KEY_PATH)):
         raise GitHubAccessError(
-            f"Cannot read the GitHub App private key file ({exc.__class__.__name__}). "
-            "Check GITHUB_PRIVATE_KEY_PATH."
-        ) from exc
+            "GITHUB_APP_ID or GITHUB_PRIVATE_KEY_PATH / GITHUB_PRIVATE_KEY is not set in .env."
+        )
+    if GITHUB_PRIVATE_KEY:
+        private_key = GITHUB_PRIVATE_KEY.replace("\\n", "\n")
+    else:
+        try:
+            private_key = Path(GITHUB_PRIVATE_KEY_PATH).read_text()
+        except OSError as exc:
+            raise GitHubAccessError(
+                f"Cannot read the GitHub App private key file ({exc.__class__.__name__}). "
+                "Check GITHUB_PRIVATE_KEY_PATH."
+            ) from exc
     try:
         app_id_int = int(str(GITHUB_APP_ID).strip())
     except ValueError as exc:
